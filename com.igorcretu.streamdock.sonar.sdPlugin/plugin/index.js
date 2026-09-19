@@ -112,7 +112,7 @@ const OVERLAY_PORT = 58471;
 
 function getOverlayLauncherUrl() {
     try {
-        return new URL('../overlay/start-overlay-host.bat', document.location.href).href;
+        return new URL('../overlay/start-overlay-host.vbs', document.location.href).href;
     } catch (e) {
         return null;
     }
