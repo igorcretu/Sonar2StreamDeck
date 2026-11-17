@@ -10,6 +10,7 @@ function guessDeviceEmoji(name) {
 }
 
 let _currentSettings = {};
+let _devicesRequested = false;
 
 const $propEvent = {
     // action.js passes data.payload here
@@ -17,8 +18,13 @@ const $propEvent = {
         _currentSettings = data?.settings || {};
         restoreChannels(_currentSettings);
         document.getElementById('overlayEnabled').checked = _currentSettings.overlayEnabled !== false;
-        // Request device list from plugin (socket is open at this point)
-        $websocket.sendToPlugin({ event: 'getDevices' });
+        document.getElementById('showBattery').checked = _currentSettings.showBattery !== false;
+        // Request device list from plugin (socket is open at this point). Our own saves echo back
+        // as didReceiveSettings, so only ask once instead of re-rendering the list on every save.
+        if (!_devicesRequested) {
+            _devicesRequested = true;
+            $websocket.sendToPlugin({ event: 'getDevices' });
+        }
     },
     sendToPropertyInspector(data) {
         if (data?.devices) {
@@ -49,6 +55,29 @@ document.getElementById('overlayEnabled').addEventListener('change', e => {
     _currentSettings.overlayEnabled = e.target.checked;
     saveSettings();
 });
+
+document.getElementById('showBattery').addEventListener('change', e => {
+    _currentSettings.showBattery = e.target.checked;
+    saveSettings();
+});
+
+// Keys are 144×144; storing a full-size photo as base64 in the settings bloats every save and
+// every settings round-trip, so shrink uploaded icons to key size first.
+function downscaleToKey(dataUrl) {
+    return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+            const size = 144;
+            if (img.naturalWidth <= size && img.naturalHeight <= size) { resolve(dataUrl); return; }
+            const canvas = document.createElement('canvas');
+            canvas.width = size; canvas.height = size;
+            canvas.getContext('2d').drawImage(img, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+    });
+}
 
 // ── Device icon list ───────────────────────────────────────────────────
 
@@ -102,8 +131,8 @@ function renderDeviceList(devices) {
             const file = fileInput.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = e => {
-                const dataUrl = e.target.result;
+            reader.onload = async e => {
+                const dataUrl = await downscaleToKey(e.target.result);
                 if (!_currentSettings.deviceIcons) _currentSettings.deviceIcons = {};
                 _currentSettings.deviceIcons[dev.id] = dataUrl;
                 thumb.innerHTML = '';

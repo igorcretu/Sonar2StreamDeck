@@ -11,8 +11,15 @@
 #           GET http://127.0.0.1:<HttpPort>/show?kind=device&label=Chat+Device&deviceName=Arctis+Nova+Pro&color=%2322C55E
 # Response is just a status code (204/404/500) — the plugin doesn't need the body.
 
+# One instance only: the plugin relaunches this whenever a request fails, which can race.
+$createdNew = $false
+$instanceMutex = New-Object System.Threading.Mutex($true, 'Local\IgorCretu.SonarOverlayHost', [ref]$createdNew)
+if (-not $createdNew) { exit }
+
+# Tracing is opt-in: set SONAR_OVERLAY_TRACE=1 before starting the host to log to %TEMP%\overlay-host-trace.log.
 $TraceLog = "$env:TEMP\overlay-host-trace.log"
-function Trace([string]$msg) { Add-Content -Path $TraceLog -Value "$(Get-Date -Format 'HH:mm:ss.fff') $msg" }
+$TraceOn = [bool]$env:SONAR_OVERLAY_TRACE
+function Trace([string]$msg) { if ($TraceOn) { Add-Content -Path $TraceLog -Value "$(Get-Date -Format 'HH:mm:ss.fff') $msg" } }
 trap { Trace "TRAP: $($_.Exception.ToString())"; continue }
 Trace "script start"
 
@@ -221,6 +228,18 @@ $hideTimer.Add_Tick({
     Fade 0 220 10
 })
 
+# Exit once StreamDock is gone so the host doesn't outlive the app that launched it.
+# (SONAR_OVERLAY_WATCH overrides the process name, for testing the exit path.)
+$watchName = if ($env:SONAR_OVERLAY_WATCH) { $env:SONAR_OVERLAY_WATCH } else { 'StreamDock' }
+$script:missedChecks = 0
+$watchdog = New-Object System.Windows.Threading.DispatcherTimer
+$watchdog.Interval = [TimeSpan]::FromSeconds(15)
+$watchdog.Add_Tick({
+    if (@(Get-Process -Name $watchName -ErrorAction SilentlyContinue).Count -eq 0) { $script:missedChecks++ } else { $script:missedChecks = 0 }
+    if ($script:missedChecks -ge 2) { Trace "watched process gone, exiting"; [Environment]::Exit(0) }
+})
+$watchdog.Start()
+
 function Show-Card($msg) {
     $color = if ($msg.color) { $msg.color } else { '#3B82F6' }
     $iconBadge.Background = "#29" + $color.TrimStart('#')
@@ -260,6 +279,18 @@ function Show-Card($msg) {
         } else {
             $micText.Visibility = 'Collapsed'
         }
+        # Wireless device: battery level in the header, drawn again as the bar. Green / amber / red by
+        # level, grey when it is only the last known value (device idle or off).
+        if ($msg.battery -match '^\d+$') {
+            $pct = [Math]::Min(100, [int]$msg.battery)
+            $battColor = if ($msg.batteryStale) { '#94A3B8' } elseif ($pct -lt 20) { '#EF4444' } elseif ($pct -lt 40) { '#F59E0B' } else { '#22C55E' }
+            $valueText.Text = if ($msg.charging) { "Charging $pct%" } else { "Battery $pct%" }
+            $valueText.Foreground = $battColor
+            $barFill.Background = $battColor
+            $barFill.Opacity = if ($msg.batteryStale) { 0.55 } else { 1 }
+            $barFill.Width = [Math]::Max(6, ($CardW - 16 - 18 - 48 - 14) * $pct / 100.0)
+            $barRow.Visibility = 'Visible'
+        }
     }
     if ($msg.kind -eq 'volume') { $micText.Visibility = 'Collapsed' }
 
@@ -296,11 +327,12 @@ $listenerRunspace.SessionStateProxy.SetVariable('HttpPort', $HttpPort)
 $listenerRunspace.SessionStateProxy.SetVariable('dispatcher', $dispatcher)
 $listenerRunspace.SessionStateProxy.SetVariable('showCardCallback', $showCardCallback)
 $listenerRunspace.SessionStateProxy.SetVariable('TraceLog', $TraceLog)
+$listenerRunspace.SessionStateProxy.SetVariable('TraceOn', $TraceOn)
 
 $listenerPS = [powershell]::Create()
 $listenerPS.Runspace = $listenerRunspace
 [void]$listenerPS.AddScript({
-    function Trace([string]$msg) { Add-Content -Path $TraceLog -Value "$(Get-Date -Format 'HH:mm:ss.fff') [listener] $msg" }
+    function Trace([string]$msg) { if ($TraceOn) { Add-Content -Path $TraceLog -Value "$(Get-Date -Format 'HH:mm:ss.fff') [listener] $msg" } }
     Add-Type -AssemblyName System.Web
     $listener = New-Object System.Net.HttpListener
     $listener.Prefixes.Add("http://127.0.0.1:$HttpPort/")
@@ -324,6 +356,9 @@ $listenerPS.Runspace = $listenerRunspace
                         deviceName = $q['deviceName']
                         micName    = $q['micName']
                         icon       = $q['icon']
+                        battery      = $q['battery']
+                        charging     = ($q['charging'] -eq 'true')
+                        batteryStale = ($q['batteryStale'] -eq 'true')
                     }
                     $dispatcher.Invoke($showCardCallback, $msg) | Out-Null
                     $res.StatusCode = 204
