@@ -11,7 +11,9 @@
       "Settings": {},
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "Name": "Sonar Game Device",
       "Tooltip": "Shows current SteelSeries Sonar game output device. Press to cycle.",
       "PropertyInspectorPath": "propertyInspector/sonar/index.html"
@@ -27,42 +29,34 @@
       "Settings": {},
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
-      "Controllers": ["Keypad", "Knob"],
+      "Controllers": [
+        "Keypad",
+        "Knob"
+      ],
       "Name": "Sonar Volume",
       "Tooltip": "Rotate to adjust Sonar channel volume. Press to toggle mute.",
       "PropertyInspectorPath": "propertyInspector/volume/index.html"
-    },
-    {
-      "UUID": "com.igorcretu.streamdock.sonar.battery",
-      "Icon": "static/img/App-logo.png",
-      "States": [
-        {
-          "Image": "static/img/App-logo.png"
-        }
-      ],
-      "Settings": {},
-      "UserTitleEnabled": false,
-      "SupportedInMultiActions": false,
-      "Controllers": ["Keypad"],
-      "Name": "Device Battery",
-      "Tooltip": "Battery level of your wireless headset, mouse and other devices. Press to refresh.",
-      "PropertyInspectorPath": "propertyInspector/battery/index.html"
     }
   ],
-  "Version": "1.2.0",
+  "Version": "1.3.0",
   "Name": "SteelSeries Sonar",
   "Icon": "static/img/App-logo.png",
   "CategoryIcon": "static/img/App-logo.png",
   "Category": "SteelSeries Sonar",
-  "Description": "Control SteelSeries Sonar audio — cycle output devices, adjust channel volumes with dials, and see wireless device battery levels.",
+  "Description": "Control SteelSeries Sonar audio — cycle output devices and adjust channel volumes with dials.",
   "CodePath": "plugin/index.html",
   "SDKVersion": 1,
   "Author": "Igor Cretu",
   "URL": "",
   "OS": [
-    { "Platform": "windows", "MinimumVersion": "10" }
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
   ],
   "ApplicationsToMonitor": {
-    "windows": ["SteelSeriesGG.exe"]
+    "windows": [
+      "SteelSeriesGG.exe"
+    ]
   }
 }

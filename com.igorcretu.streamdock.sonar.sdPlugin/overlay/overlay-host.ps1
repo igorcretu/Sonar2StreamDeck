@@ -279,18 +279,6 @@ function Show-Card($msg) {
         } else {
             $micText.Visibility = 'Collapsed'
         }
-        # Wireless device: battery level in the header, drawn again as the bar. Green / amber / red by
-        # level, grey when it is only the last known value (device idle or off).
-        if ($msg.battery -match '^\d+$') {
-            $pct = [Math]::Min(100, [int]$msg.battery)
-            $battColor = if ($msg.batteryStale) { '#94A3B8' } elseif ($pct -lt 20) { '#EF4444' } elseif ($pct -lt 40) { '#F59E0B' } else { '#22C55E' }
-            $valueText.Text = if ($msg.charging) { "Charging $pct%" } else { "Battery $pct%" }
-            $valueText.Foreground = $battColor
-            $barFill.Background = $battColor
-            $barFill.Opacity = if ($msg.batteryStale) { 0.55 } else { 1 }
-            $barFill.Width = [Math]::Max(6, ($CardW - 16 - 18 - 48 - 14) * $pct / 100.0)
-            $barRow.Visibility = 'Visible'
-        }
     }
     if ($msg.kind -eq 'volume') { $micText.Visibility = 'Collapsed' }
 
@@ -356,9 +344,6 @@ $listenerPS.Runspace = $listenerRunspace
                         deviceName = $q['deviceName']
                         micName    = $q['micName']
                         icon       = $q['icon']
-                        battery      = $q['battery']
-                        charging     = ($q['charging'] -eq 'true')
-                        batteryStale = ($q['batteryStale'] -eq 'true')
                     }
                     $dispatcher.Invoke($showCardCallback, $msg) | Out-Null
                     $res.StatusCode = 204

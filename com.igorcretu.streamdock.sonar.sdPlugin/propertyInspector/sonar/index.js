@@ -18,7 +18,6 @@ const $propEvent = {
         _currentSettings = data?.settings || {};
         restoreChannels(_currentSettings);
         document.getElementById('overlayEnabled').checked = _currentSettings.overlayEnabled !== false;
-        document.getElementById('showBattery').checked = _currentSettings.showBattery !== false;
         // Request device list from plugin (socket is open at this point). Our own saves echo back
         // as didReceiveSettings, so only ask once instead of re-rendering the list on every save.
         if (!_devicesRequested) {
@@ -53,11 +52,6 @@ document.querySelectorAll('.ch-btn').forEach(btn => {
 
 document.getElementById('overlayEnabled').addEventListener('change', e => {
     _currentSettings.overlayEnabled = e.target.checked;
-    saveSettings();
-});
-
-document.getElementById('showBattery').addEventListener('change', e => {
-    _currentSettings.showBattery = e.target.checked;
     saveSettings();
 });
 
